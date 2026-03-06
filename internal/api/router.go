@@ -72,7 +72,7 @@ func (r *Router) registerRoutes() {
 	r.engine.GET("/health", handler.HealthHandler)
 
 	// 模型和语言配置
-	r.engine.GET("/models/config", handler.GetModelConfigHandler)
+	r.engine.GET("/models/config", handler.GetModelsConfigHandler)
 	r.engine.GET("/lang/config", handler.GetLangConfigHandler)
 
 	// 认证相关
@@ -82,14 +82,29 @@ func (r *Router) registerRoutes() {
 		auth.POST("/validate", handler.ValidateAuthHandler)
 	}
 
-	// API v1 组 - 后续实现
-	// api := r.engine.Group("/api")
-	// {
-	//     api.GET("/wiki_cache", handler.GetWikiCacheHandler)
-	//     api.POST("/wiki_cache", handler.StoreWikiCacheHandler)
-	//     api.DELETE("/wiki_cache", handler.DeleteWikiCacheHandler)
-	//     api.GET("/processed_projects", handler.GetProcessedProjectsHandler)
-	// }
+	// RAG 检索
+	r.engine.POST("/search", handler.SearchHandler)
+
+	// RAG 引擎
+	rag := r.engine.Group("/rag")
+	{
+		rag.POST("/query", handler.RAGQueryHandler)
+		rag.POST("/query/stream", handler.RAGQueryStreamHandler)
+		rag.POST("/index", handler.RAGIndexHandler)
+	}
+
+	// 聊天相关
+	r.engine.POST("/chat/completions", handler.ChatCompletionsHandler)
+	r.engine.POST("/chat/completions/stream", handler.ChatCompletionsStreamHandler)
+
+	// Wiki 管理
+	wiki := r.engine.Group("/wiki")
+	{
+		wiki.POST("/generate", handler.WikiGenerateHandler)
+		wiki.GET("", handler.WikiListHandler)
+		wiki.GET("/:id", handler.WikiGetHandler)
+		wiki.DELETE("/:id", handler.WikiDeleteHandler)
+	}
 
 	// 导出 - 后续实现
 	// r.engine.POST("/export/wiki", handler.ExportWikiHandler)

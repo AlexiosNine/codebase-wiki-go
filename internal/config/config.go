@@ -70,6 +70,9 @@ type Config struct {
 	EmbedderConfig  *EmbedderConfigFile   // 嵌入模型配置
 	RepoConfig      *RepoConfig           // 仓库处理配置
 	LangConfig      *models.LangConfig    // 语言配置
+
+	// LLMConfig 从 YAML 文件加载的 LLM 配置
+	LLMConfig *LLMConfigFile // LLM 提供商配置（YAML 格式）
 }
 
 // GeneratorConfig 表示 generator.json 的配置结构。
@@ -232,6 +235,11 @@ func Load() (*Config, error) {
 	// 加载 lang.json - 语言配置
 	if err := loadJSONConfig(filepath.Join(configDir, "lang.json"), &cfg.LangConfig); err != nil {
 		cfg.LangConfig = GetDefaultLangConfig()
+	}
+
+	// 加载 llm.yaml - LLM 提供商配置（YAML 格式）
+	if llmCfg, err := LoadLLMConfig(configDir); err == nil {
+		cfg.LLMConfig = llmCfg
 	}
 
 	// 替换配置中的环境变量占位符

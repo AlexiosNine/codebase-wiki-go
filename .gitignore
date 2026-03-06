@@ -30,3 +30,8 @@ vendor/
 *.tar.gz
 *.tar
 images/
+# Configuration files with secrets
+configs/*.yaml
+configs/*.yml
+!configs/*.example.yaml
+!configs/*.example.yml
