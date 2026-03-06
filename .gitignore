@@ -35,3 +35,4 @@ configs/*.yaml
 configs/*.yml
 !configs/*.example.yaml
 !configs/*.example.yml
+server

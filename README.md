@@ -4,7 +4,8 @@
 
 [![Go Version](https://img.shields.io/badge/Go-1.25-blue.svg)](https://golang.org)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-100%25-brightgreen.svg)](tests)
+[![Tests](https://img.shields.io/badge/Tests-99%25-brightgreen.svg)](tests)
+[![Coverage](https://img.shields.io/badge/Coverage-80%25-green.svg)](tests)
 
 ---
 
@@ -19,6 +20,7 @@ DeepWiki Open Go 是 [deepwiki-open](https://github.com/AsyncFuncAI/deepwiki-ope
 - ✅ **多 LLM 支持**: OpenAI, Google Gemini, Ollama, Azure, Bedrock, OpenRouter
 - ✅ **多 Embedding 支持**: OpenAI, Google AI, Ollama, Bedrock
 - ✅ **向量检索**: Memory (纯 Go) + FAISS (高性能)
+- ✅ **索引缓存**: LRU 缓存 + 持久化，63-218x 性能提升
 - ✅ **流式响应**: 实时生成，WebSocket/SSE 支持
 - ✅ **线程安全**: 所有组件支持并发访问
 
@@ -35,14 +37,14 @@ DeepWiki Open Go 是 [deepwiki-open](https://github.com/AsyncFuncAI/deepwiki-ope
 
 ```bash
 # 克隆仓库
-git clone https://github.com/alexioschen/deepwiki-open-go.git
-cd deepwiki-open-go
+git clone https://github.com/AlexiosNine/codebase-wiki-go.git
+cd codebase-wiki-go
 
 # 安装依赖
 go mod download
 
 # 构建
-go build -o bin/deepwiki ./cmd/server
+go build -o deepwiki ./cmd/server
 ```
 
 ### 配置
@@ -68,7 +70,7 @@ PORT=8001
 
 ```bash
 # 启动服务器
-./bin/deepwiki
+./deepwiki
 
 # 或使用 go run
 go run ./cmd/server
@@ -144,6 +146,46 @@ Content-Type: application/json
 }
 ```
 
+### RAG 查询
+
+```bash
+POST /rag/query
+Content-Type: application/json
+
+{
+  "query": "How does authentication work?",
+  "repo_url": "https://github.com/user/repo",
+  "top_k": 5
+}
+```
+
+### 向量检索（新增）
+
+```bash
+POST /api/search
+Content-Type: application/json
+
+{
+  "repo_url": "https://github.com/user/repo",
+  "query": "authentication implementation",
+  "top_k": 5
+}
+```
+
+**性能**: 首次查询 29-41s，缓存命中 0.11-0.31s（63-218x 提升）
+
+### Wiki 生成
+
+```bash
+POST /wiki/generate
+Content-Type: application/json
+
+{
+  "repo_url": "https://github.com/user/repo",
+  "title": "Project Documentation"
+}
+```
+
 ---
 
 ## 🏗️ 架构设计
@@ -176,7 +218,11 @@ User Query
     ↓
 Embedder (向量化查询)
     ↓
+Index Cache (检查缓存)
+    ↓
 Retriever (检索相关文档)
+    ↓
+Context Builder (构建上下文)
     ↓
 LLM (生成回答)
     ↓
@@ -194,6 +240,11 @@ deepwiki-open-go/
 ├── internal/
 │   ├── api/                 # HTTP 处理器和路由
 │   │   ├── handler/         # API 处理器
+│   │   │   ├── testutil/    # 测试工具
+│   │   │   ├── chat.go      # 聊天端点
+│   │   │   ├── rag.go       # RAG 端点
+│   │   │   ├── search.go    # 搜索端点
+│   │   │   └── wiki.go      # Wiki 端点
 │   │   ├── middleware/      # 中间件
 │   │   └── router.go        # 路由配置
 │   ├── config/              # 配置管理
@@ -202,15 +253,23 @@ deepwiki-open-go/
 │   │   ├── openai.go        # OpenAI 实现
 │   │   └── factory.go       # 工厂模式
 │   ├── rag/                 # RAG 引擎
+│   │   ├── cache/           # 索引缓存
 │   │   ├── embedder/        # 文本向量化
-│   │   └── retriever/       # 向量检索
+│   │   ├── retriever/       # 向量检索
+│   │   ├── engine.go        # RAG 引擎
+│   │   └── search_service.go # 搜索服务
 │   ├── pipeline/            # 文档处理管道
+│   ├── wiki/                # Wiki 生成
 │   └── models/              # 数据模型
 ├── configs/                 # 配置文件
-│   ├── llm.yaml
+│   ├── llm.example.yaml
 │   ├── embedder.yaml
 │   └── retriever.yaml
 ├── scripts/                 # 工具脚本
+├── tests/                   # 测试
+│   ├── e2e/                 # 端到端测试
+│   ├── whitebox/            # 白盒测试
+│   └── blackbox/            # 黑盒测试
 └── plans/                   # 开发计划和文档
 ```
 
@@ -255,7 +314,21 @@ go test ./internal/rag/retriever/ -bench=. -benchmem
 
 - 单个文本嵌入: ~200ms
 - 批量嵌入（5 个）: ~180ms
-- 向量维度: 768
+- 并发批量: 5x 并行处理
+- 向量维度: 768/1536
+
+### 索引缓存（新增）
+
+| 场景 | 无缓存 | 有缓存 | 提升 |
+|------|--------|--------|------|
+| 首次查询 | 29-41s | 29-41s | 1x |
+| 重复查询 | 29-41s | 0.11-0.31s | **63-218x** |
+
+**特性**:
+- LRU 缓存策略
+- 7天 TTL 自动过期
+- 持久化存储
+- 并发安全
 
 ### Retriever (Memory)
 
@@ -264,12 +337,14 @@ go test ./internal/rag/retriever/ -bench=. -benchmem
 - 余弦相似度: 1,094 ns/op
 - 搜索延迟（10k 向量）: ~3ms
 - 吞吐量: 333 QPS
+- 内存分配: 0 B/op ✅
 
 ### 端到端
 
 - 索引 5 个文档: 180ms
-- 语义搜索: 100ms
-- 总延迟: <300ms
+- 语义搜索（缓存命中）: 0.11-0.31s
+- 语义搜索（缓存未命中）: 29-41s
+- RAG 查询: <2.5s
 
 ---
 
@@ -346,9 +421,12 @@ golangci-lint run
 - ✅ Phase 2: Document Pipeline (100%)
 - ✅ Phase 3: LLM Integration (100%)
 - ✅ Phase 4: Embedding System (100%)
-- 🚧 Phase 5: Vector Database (17%)
-- ⏳ Phase 6: RAG Engine (0%)
-- ⏳ Phase 7: Wiki Generation (0%)
+- ✅ Phase 5: Vector Database (100%)
+- ✅ Phase 6: RAG Engine (100%)
+- ✅ Phase 7: Wiki Generation (100%)
+- ✅ Phase 8: Vector Search + Cache (100%)
+
+**项目状态**: ✅ 核心功能完成，可投入使用
 
 详细进度请查看 [PROJECT_STATUS.md](PROJECT_STATUS.md)
 
@@ -380,13 +458,15 @@ golangci-lint run
 - [go-openai](https://github.com/sashabaranov/go-openai) - OpenAI Go 客户端
 - [tiktoken-go](https://github.com/pkoukk/tiktoken-go) - Token 计数工具
 - [Gin](https://github.com/gin-gonic/gin) - Web 框架
+- [go-faiss](https://github.com/DataIntelligenceCrew/go-faiss) - FAISS Go 绑定
+- [golang-lru](https://github.com/hashicorp/golang-lru) - LRU 缓存
 
 ---
 
 ## 📧 联系方式
 
-- 项目主页: [https://github.com/alexioschen/deepwiki-open-go](https://github.com/alexioschen/deepwiki-open-go)
-- 问题反馈: [Issues](https://github.com/alexioschen/deepwiki-open-go/issues)
+- 项目主页: [https://github.com/AlexiosNine/codebase-wiki-go](https://github.com/AlexiosNine/codebase-wiki-go)
+- 问题反馈: [Issues](https://github.com/AlexiosNine/codebase-wiki-go/issues)
 
 ---
 
