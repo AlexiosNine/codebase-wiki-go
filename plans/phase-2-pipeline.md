@@ -1,8 +1,9 @@
 # Phase 2: Document Pipeline
 
-**状态**: ⏳ 待开始
+**状态**: ✅ 已完成
 **预计时间**: 1-2 周
 **依赖**: Phase 1 完成
+**实际完成**: 2026-03-05
 
 ## 目标
 
@@ -12,44 +13,56 @@
 
 ### 2.1 仓库克隆
 
-- [ ] `internal/pipeline/clone.go` - Git 克隆逻辑
-  - 支持 GitHub/GitLab/Bitbucket
-  - 支持 Token 认证
-  - 支持本地路径
-  - 浅克隆优化
+- [x] `internal/pipeline/clone.go` - Git 克隆逻辑
+  - [x] 支持 GitHub/GitLab/Bitbucket
+  - [x] 支持 Token 认证
+  - [x] 支持本地路径
+  - [x] 浅克隆优化
 
 ### 2.2 文档读取
 
-- [ ] `internal/pipeline/reader.go` - 文件读取
-  - 递归遍历目录
-  - 文件类型检测
-  - 编码检测
-  - 二进制文件过滤
+- [x] `internal/pipeline/reader.go` - 文件读取
+  - [x] 递归遍历目录
+  - [x] 文件类型检测
+  - [x] 编码检测
+  - [x] 二进制文件过滤
 
 ### 2.3 文本分割
 
-- [ ] `internal/pipeline/splitter.go` - 文本分块
-  - Token-aware 分割
-  - 支持代码块感知
-  - 重叠支持
+- [x] `internal/pipeline/splitter.go` - 文本分块
+  - [x] Token-aware 分割
+  - [x] 支持代码块感知
+  - [x] 重叠支持
 
 ### 2.4 文件过滤
 
-- [ ] `internal/pipeline/filters.go` - 文件过滤逻辑
-  - 排除目录 (node_modules, .git, venv)
-  - 排除文件模式
-  - 最大文件大小限制
+- [x] `internal/pipeline/filters.go` - 文件过滤逻辑
+  - [x] 排除目录 (node_modules, .git, venv)
+  - [x] 排除文件模式
+  - [x] 最大文件大小限制
 
 ### 2.5 管道整合
 
-- [ ] `internal/pipeline/processor.go` - 处理管道编排
+- [x] `internal/pipeline/processor.go` - 处理管道编排
+
+## 测试状态
+
+| 组件 | 测试文件 | 状态 | 通过/总数 |
+|------|----------|------|-----------|
+| 文件过滤器 | filters_test.go | ✅ | 8/8 |
+| Git 克隆 | clone_test.go | ✅ | 5/5 (skip 集成) |
+| 文件读取 | reader_test.go | ✅ | 7/7 |
+| 文本分割 | splitter_test.go | ✅ | 8/8 |
+| 处理器编排 | processor_test.go | ✅ | 7/7 |
+| **总计** | | ✅ | **35/35** |
 
 ## 核心接口
 
 ```go
 type DocumentProcessor interface {
-    Process(ctx context.Context, repoURL string) ([]Chunk, error)
+    ProcessRemote(ctx context.Context, repoURL string, token string) ([]Chunk, error)
     ProcessLocal(ctx context.Context, path string) ([]Chunk, error)
+    Cleanup() error
 }
 
 type Chunk struct {
@@ -65,23 +78,24 @@ type Chunk struct {
 require (
     github.com/go-git/go-git/v5 v5.11.0
     github.com/pkoukk/tiktoken-go v0.1.6
-    github.com/h2non/filetype v1.1.3
 )
 ```
 
 ## 验证命令
 
 ```bash
-# 测试克隆
-curl "http://localhost:8001/local_repo/structure?path=/path/to/repo"
-
-# 测试分割
+# 测试 pipeline 包
 go test ./internal/pipeline/...
+
+# 构建项目
+go build ./...
 ```
 
 ## 完成标准
 
-1. 可以克隆公开和私有仓库
-2. 可以读取多种文件类型
-3. 文本分割符合 token 限制
-4. 文件过滤正确排除不需要的文件
+- [x] 可以克隆公开和私有仓库
+- [x] 可以读取多种文件类型
+- [x] 文本分割符合 token 限制
+- [x] 文件过滤正确排除不需要的文件
+- [x] 所有测试通过 (35/35)
+- [x] 项目构建成功

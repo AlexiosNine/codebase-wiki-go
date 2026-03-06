@@ -1,0 +1,99 @@
+# LLM 提供商配置文件示例
+#
+# 用途：定义多个 LLM 提供商的配置，支持运行时切换。
+# 使用方式：
+#   1. 复制此文件为 llm.yaml: cp llm.example.yaml llm.yaml
+#   2. 替换 ${ENV_VAR} 为实际的环境变量或 API Key
+#   3. llm.yaml 已在 .gitignore 中，不会被提交
+
+# 默认提供商（当 Header 未指定时使用）
+default_provider: openai
+
+# 提供商配置列表
+providers:
+  # OpenAI 配置
+  openai:
+    api_key: "${OPENAI_API_KEY}"  # 从环境变量读取
+    base_url: "https://api.openai.com/v1"  # 可选：自定义 base_url
+    default_model: "gpt-4o-mini"
+    models:
+      gpt-4o-mini:
+        temperature: 0.7
+        max_tokens: 4096
+      gpt-4o:
+        temperature: 0.7
+        max_tokens: 4096
+    supports_custom_model: false
+
+  # 讯飞星火配置（OpenAI 兼容）
+  # openai:
+  #   api_key: "YOUR_XUNFEI_API_KEY"  # 替换为实际密钥
+  #   base_url: "https://maas-api.cn-huabei-1.xf-yun.com/v2"
+  #   default_model: "xop3qwen32b"
+  #   models:
+  #     xop3qwen32b:
+  #       temperature: 0.7
+  #       max_tokens: 4096
+  #   supports_custom_model: false
+
+  # Google Gemini 配置
+  google:
+    api_key: "${GOOGLE_API_KEY}"
+    base_url: "https://generativelanguage.googleapis.com/v1beta"
+    default_model: "gemini-1.5-flash"
+    models:
+      gemini-1.5-flash:
+        temperature: 0.7
+        max_tokens: 8192
+      gemini-1.5-pro:
+        temperature: 0.7
+        max_tokens: 8192
+    supports_custom_model: false
+
+  # Ollama 本地模型配置
+  ollama:
+    base_url: "http://localhost:11434"
+    default_model: "llama2"
+    models:
+      llama2:
+        temperature: 0.7
+        max_tokens: 4096
+      codellama:
+        temperature: 0.7
+        max_tokens: 4096
+    supports_custom_model: true
+
+  # Azure OpenAI 配置
+  azure:
+    api_key: "${AZURE_OPENAI_API_KEY}"
+    base_url: "https://${AZURE_OPENAI_RESOURCE}.openai.azure.com"
+    default_model: "gpt-4o-mini"
+    deployment_name: "${AZURE_OPENAI_DEPLOYMENT}"
+    models:
+      gpt-4o-mini:
+        temperature: 0.7
+        max_tokens: 4096
+    supports_custom_model: false
+
+  # AWS Bedrock 配置
+  bedrock:
+    aws_region: "${AWS_REGION}"
+    aws_access_key_id: "${AWS_ACCESS_KEY_ID}"
+    aws_secret_access_key: "${AWS_SECRET_ACCESS_KEY}"
+    default_model: "anthropic.claude-3-haiku-20240307-v1:0"
+    models:
+      anthropic.claude-3-haiku-20240307-v1:0:
+        temperature: 0.7
+        max_tokens: 4096
+    supports_custom_model: false
+
+  # OpenRouter 配置
+  openrouter:
+    api_key: "${OPENROUTER_API_KEY}"
+    base_url: "https://openrouter.ai/api/v1"
+    default_model: "openai/gpt-4o-mini"
+    models:
+      openai/gpt-4o-mini:
+        temperature: 0.7
+        max_tokens: 4096
+    supports_custom_model: true
